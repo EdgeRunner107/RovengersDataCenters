@@ -595,6 +595,138 @@ export default function ViewerPage() {
 
 
   // ====================================================
+  // 선택 스트리머 전체 회차 누적 데이터
+  // ====================================================
+
+  const cumulativeRows =
+    useMemo(
+      () => {
+        if (!selectedStreamer) {
+          return [];
+        }
+
+        return rows.filter(
+          item =>
+            String(
+              item.streamer ||
+              ''
+            ).trim() ===
+            selectedStreamer
+        );
+      },
+      [
+        rows,
+        selectedStreamer
+      ]
+    );
+
+
+  const cumulativeRoundSummary =
+    useMemo(
+      () => {
+        const map = new Map();
+
+        cumulativeRows.forEach(
+          item => {
+            const roundName =
+              item.round ||
+              '(회차 없음)';
+
+            if (!map.has(roundName)) {
+              map.set(
+                roundName,
+                {
+                  round: roundName,
+                  total: 0,
+                  count: 0,
+                  donors: new Set()
+                }
+              );
+            }
+
+            const target =
+              map.get(roundName);
+
+            target.total +=
+              toNumber(
+                item.amount
+              );
+
+            target.count += 1;
+
+            target.donors.add(
+              `${item.nickname || '(닉네임 없음)'}__${item.user_id || ''}`
+            );
+          }
+        );
+
+        return [...map.values()]
+          .map(
+            item => ({
+              round: item.round,
+              total: item.total,
+              count: item.count,
+              donorCount:
+                item.donors.size
+            })
+          )
+          .sort(
+            (a, b) => {
+              const aIndex =
+                rounds.indexOf(a.round);
+
+              const bIndex =
+                rounds.indexOf(b.round);
+
+              if (
+                aIndex !== -1 &&
+                bIndex !== -1
+              ) {
+                return aIndex - bIndex;
+              }
+
+              return a.round.localeCompare(
+                b.round,
+                'ko',
+                { numeric: true }
+              );
+            }
+          );
+      },
+      [
+        cumulativeRows,
+        rounds
+      ]
+    );
+
+
+  const cumulativeTotal =
+    useMemo(
+      () =>
+        cumulativeRows.reduce(
+          (sum, item) =>
+            sum +
+            toNumber(item.amount),
+          0
+        ),
+      [cumulativeRows]
+    );
+
+
+  const cumulativeDonorCount =
+    useMemo(
+      () =>
+        new Set(
+          cumulativeRows.map(
+            item =>
+              `${item.nickname || '(닉네임 없음)'}__${item.user_id || ''}`
+          )
+        ).size,
+      [cumulativeRows]
+    );
+
+
+  // ====================================================
   // 1시간 단위 집계
   // ====================================================
 
@@ -1920,6 +2052,146 @@ export default function ViewerPage() {
                   </div>
                 </div>
               )}
+            </section>
+
+
+            {/* =====================================
+                05 전체 회차 개인 누적
+            ====================================== */}
+
+            <section
+              className="section last"
+            >
+              <div
+                className="section-title"
+              >
+                <div>
+                  <span>
+                    05
+                  </span>
+
+                  <div>
+                    <h2>
+                      전체 회차 누적
+                    </h2>
+
+                    <p>
+                      {selectedStreamer}의 전체 회차 개인 데이터
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+
+              <div
+                className="chart-summary"
+              >
+                <article>
+                  <span>누적 총점</span>
+                  <strong>
+                    {formatScore(cumulativeTotal)}
+                  </strong>
+                </article>
+
+                <article>
+                  <span>참여 회차</span>
+                  <strong>
+                    {cumulativeRoundSummary.length}회
+                  </strong>
+                </article>
+
+                <article>
+                  <span>전체 후원자</span>
+                  <strong>
+                    {cumulativeDonorCount}명
+                  </strong>
+                </article>
+
+                <article>
+                  <span>전체 건수</span>
+                  <strong>
+                    {cumulativeRows.length}건
+                  </strong>
+                </article>
+              </div>
+
+
+              <div
+                className="table-wrap"
+              >
+                <table
+                  className="excel-table"
+                >
+                  <thead>
+                    <tr>
+                      <th>회차</th>
+                      <th className="number-cell">
+                        누적 점수
+                      </th>
+                      <th className="number-cell">
+                        후원자
+                      </th>
+                      <th className="number-cell">
+                        건수
+                      </th>
+                    </tr>
+                  </thead>
+
+
+                  <tbody>
+                    {cumulativeRoundSummary.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan="4"
+                          className="empty-table"
+                        >
+                          전체 회차 데이터가 없습니다.
+                        </td>
+                      </tr>
+                    ) : (
+                      cumulativeRoundSummary.map(
+                        item => (
+                          <tr key={item.round}>
+                            <td>
+                              <strong className="table-name">
+                                {item.round}
+                              </strong>
+                            </td>
+
+                            <td className="number-cell score-cell">
+                              {formatScore(item.total)}
+                            </td>
+
+                            <td className="number-cell">
+                              {item.donorCount}명
+                            </td>
+
+                            <td className="number-cell">
+                              {item.count}건
+                            </td>
+                          </tr>
+                        )
+                      )
+                    )}
+                  </tbody>
+
+
+                  <tfoot>
+                    <tr>
+                      <td>전체 누적</td>
+                      <td className="number-cell">
+                        {formatScore(cumulativeTotal)}
+                      </td>
+                      <td className="number-cell">
+                        {cumulativeDonorCount}명
+                      </td>
+                      <td className="number-cell">
+                        {cumulativeRows.length}건
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
             </section>
 
           </>
